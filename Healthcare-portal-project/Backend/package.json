@@ -1,19 +1,24 @@
 {
     "name": "healthcare-plus-backend",
     "version": "1.0.0",
-    "main": "server.js",
+    "main": "src/server.js",
     "scripts": {
-        "build": "node --check server.js",
-        "start": "node server.js",
-        "dev": "nodemon server.js"
+        "build": "node --check src/server.js",
+        "start": "node src/server.js",
+        "dev": "nodemon src/server.js"
     },
     "dependencies": {
         "cors": "^2.8.5",
-        "dotenv": "^16.0.0",
-        "express": "^5.0.0",
+        "dotenv": "^16.6.1",
+        "express": "^5.3.0",
         "mongoose": "^8.24.11"
     },
     "devDependencies": {
         "nodemon": "3.1.11"
-    }
+    },
+    "description": "```text\r src/\r   config/       Database connection and configuration\r   controllers/  HTTP request and response handling\r   middleware/   Database checks and centralized error handling\r   models/       Mongoose schemas\r   routes/       API endpoint definitions\r   services/     Database operations and business logic\r   app.js        Express app configuration\r   server.js     Local server startup and environment loading\r .env            Local secrets (not committed)\r .env.example    Required environment variable template\r ```",
+    "keywords": [],
+    "author": "",
+    "license": "ISC",
+    "type": "commonjs"
 }
