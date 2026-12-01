@@ -31,6 +31,7 @@ async function connectToDatabase() {
         }).catch((error) => {
             connectionPromise = null;
             throw error;
+            
         });
     }
 
