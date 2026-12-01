@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { NavLink, useSearchParams } from "react-router-dom";
 import { doctors } from "../data/doctors";
+import { submitToFormspree } from "../utils/formspree";
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 
@@ -29,6 +30,7 @@ export default function Appointment() {
   const [errors, setErrors] = useState({});
   const [modal, setModal] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [notification, setNotification] = useState(null);
 
   const doctor = doctors.find(
     (item) => String(item.id) === form.appointmentDoctor
@@ -65,6 +67,7 @@ export default function Appointment() {
       ...prev,
       [name]: "",
     }));
+    setNotification(null);
   };
 
   const validate = () => {
@@ -131,9 +134,17 @@ export default function Appointment() {
   const submit = async (event) => {
     event.preventDefault();
 
-    if (submitting || !validate()) return;
+    if (submitting) return;
+
+    setNotification(null);
+
+    if (!validate()) return;
 
     if (!API_BASE_URL) {
+      setNotification({
+        type: "error",
+        message: "API URL is not configured. Please contact support.",
+      });
       alert("API URL is not configured. Please contact support.");
       return;
     }
@@ -180,7 +191,40 @@ export default function Appointment() {
         throw new Error("Appointment saved, but confirmation data is missing.");
       }
 
+      let notificationError = "";
+      try {
+        await submitToFormspree({
+          _subject: "Appointment Booking",
+          formType: "Appointment Booking",
+          patientName: payload.patientName,
+          age: payload.age,
+          gender: payload.gender,
+          email: payload.email,
+          phone: payload.phone,
+          doctorName: payload.doctor,
+          department: doctor.specialization,
+          appointmentDate: payload.appointmentDate,
+          appointmentTime: payload.appointmentTime,
+          reasonForAppointment: payload.symptoms,
+        });
+      } catch (error) {
+        console.error("Appointment notification submission error:", error);
+        notificationError =
+          error.message || "The appointment notification could not be sent.";
+      }
+
       setModal(result.appointment);
+      setNotification(
+        notificationError
+          ? {
+              type: "error",
+              message: `Your appointment was booked, but the email notification could not be sent. ${notificationError}`,
+            }
+          : {
+              type: "success",
+              message: "Your appointment was booked and the email notification was sent.",
+            }
+      );
 
       setForm({
         ...initial,
@@ -190,6 +234,11 @@ export default function Appointment() {
       setErrors({});
     } catch (error) {
       console.error("Appointment booking error:", error);
+      setNotification({
+        type: "error",
+        message:
+          error.message || "Unable to connect to the server. Please try again.",
+      });
 
       alert(
         error.message ||
@@ -467,6 +516,23 @@ export default function Appointment() {
                       />
                       {submitting ? "Booking…" : "Confirm Appointment"}
                     </button>
+                    {notification && (
+                      <p
+                        role={notification.type === "error" ? "alert" : "status"}
+                        aria-live="polite"
+                        style={{
+                          gridColumn: "1 / -1",
+                          marginTop: 4,
+                          color:
+                            notification.type === "error"
+                              ? "var(--danger)"
+                              : "var(--success)",
+                          fontWeight: 600,
+                        }}
+                      >
+                        {notification.message}
+                      </p>
+                    )}
                   </div>
                 </form>
               </div>
