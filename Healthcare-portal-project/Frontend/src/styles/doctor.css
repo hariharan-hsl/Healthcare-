@@ -204,7 +204,7 @@
   flex-direction: column;
 }
 .card-name {
-  font-family: "Outfit", sans-serif;
+  font-family: "Manrope", sans-serif;
   font-size: 1.1rem;
   font-weight: 700;
   color: var(--text-primary);
@@ -289,7 +289,7 @@
   color: var(--text-muted);
 }
 .fee-amount {
-  font-family: "Outfit", sans-serif;
+  font-family: "Manrope", sans-serif;
   font-size: 1.25rem;
   font-weight: 700;
   color: var(--primary);
