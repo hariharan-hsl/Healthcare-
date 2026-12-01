@@ -1,8 +1,10 @@
+
 import { useMemo, useState } from "react";
 import { NavLink, useSearchParams } from "react-router-dom";
 import { doctors } from "../data/doctors";
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
+
 const initial = {
   patientName: "",
   patientAge: "",
@@ -18,88 +20,186 @@ const initial = {
 export default function Appointment() {
   const [params] = useSearchParams();
   const preselected = params.get("doctor") || "";
+
   const [form, setForm] = useState({
     ...initial,
     appointmentDoctor: preselected,
   });
+
   const [errors, setErrors] = useState({});
   const [modal, setModal] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+
   const doctor = doctors.find(
-    (item) => String(item.id) === form.appointmentDoctor,
+    (item) => String(item.id) === form.appointmentDoctor
   );
-  const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
+
+  const today = useMemo(() => {
+    const date = new Date();
+    const localDate = new Date(
+      date.getTime() - date.getTimezoneOffset() * 60000
+    );
+    return localDate.toISOString().slice(0, 10);
+  }, []);
+
   const maxDate = useMemo(() => {
     const date = new Date();
     date.setDate(date.getDate() + 90);
-    return date.toISOString().slice(0, 10);
+
+    const localDate = new Date(
+      date.getTime() - date.getTimezoneOffset() * 60000
+    );
+
+    return localDate.toISOString().slice(0, 10);
   }, []);
 
-  const update = (event) =>
-    setForm({ ...form, [event.target.name]: event.target.value });
+  const update = (event) => {
+    const { name, value } = event.target;
+
+    setForm((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+
+    setErrors((prev) => ({
+      ...prev,
+      [name]: "",
+    }));
+  };
+
   const validate = () => {
     const next = {};
-    if (!form.patientName.trim())
+
+    if (!form.patientName.trim()) {
       next.patientName = "Patient name is required.";
-    else if (!/^[a-zA-Z\s.'-]+$/.test(form.patientName.trim()))
+    } else if (!/^[a-zA-Z\s.'-]+$/.test(form.patientName.trim())) {
       next.patientName = "Patient name contains invalid characters.";
+    }
+
     const age = Number(form.patientAge);
-    if (!age) next.patientAge = "Age is required.";
-    else if (age < 1 || age > 120)
+
+    if (!form.patientAge.trim()) {
+      next.patientAge = "Age is required.";
+    } else if (!Number.isInteger(age) || age < 1 || age > 120) {
       next.patientAge = "Age must be between 1 and 120.";
-    if (!form.patientGender) next.patientGender = "Please select a gender.";
-    if (!/^\d{10}$/.test(form.patientPhone.replace(/[\s()-]/g, "")))
+    }
+
+    if (!form.patientGender) {
+      next.patientGender = "Please select a gender.";
+    }
+
+    const phone = form.patientPhone.replace(/[\s()-]/g, "");
+
+    if (!/^\d{10}$/.test(phone)) {
       next.patientPhone = "Enter a valid 10-digit phone number.";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.patientEmail))
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.patientEmail.trim())) {
       next.patientEmail = "Enter a valid email address.";
-    if (!form.appointmentDoctor)
+    }
+
+    if (!form.appointmentDoctor) {
       next.appointmentDoctor = "Please select a doctor.";
-    if (!form.appointmentDate)
+    } else if (!doctor) {
+      next.appointmentDoctor = "Please select a valid doctor.";
+    }
+
+    if (!form.appointmentDate) {
       next.appointmentDate = "Please select an appointment date.";
-    else if (form.appointmentDate < today || form.appointmentDate > maxDate)
-      next.appointmentDate = "Please select a date within the next 90 days.";
-    if (!form.appointmentTime)
+    } else if (
+      form.appointmentDate < today ||
+      form.appointmentDate > maxDate
+    ) {
+      next.appointmentDate =
+        "Please select a date within the next 90 days.";
+    }
+
+    if (!form.appointmentTime) {
       next.appointmentTime = "Please select a time slot.";
-    if (form.symptoms.trim().length < 10)
-      next.symptoms = "Reason for visit must be at least 10 characters.";
+    }
+
+    if (form.symptoms.trim().length < 10) {
+      next.symptoms =
+        "Reason for visit must be at least 10 characters.";
+    }
+
     setErrors(next);
+
     return Object.keys(next).length === 0;
   };
+
   const submit = async (event) => {
     event.preventDefault();
-    if (!validate()) return;
+
+    if (submitting || !validate()) return;
+
+    if (!API_BASE_URL) {
+      alert("API URL is not configured. Please contact support.");
+      return;
+    }
+
     setSubmitting(true);
+
     try {
-      if (!API_BASE_URL) throw new Error("VITE_API_URL is not configured.");
       const payload = {
         patientName: form.patientName.trim(),
         age: Number(form.patientAge),
         gender: form.patientGender,
-        phone: form.patientPhone.trim(),
-        email: form.patientEmail.trim(),
-        doctor: String(doctor?.name || form.appointmentDoctor),
+        phone: form.patientPhone.replace(/[\s()-]/g, ""),
+        email: form.patientEmail.trim().toLowerCase(),
+        doctor: doctor.name,
         appointmentDate: form.appointmentDate,
         appointmentTime: form.appointmentTime,
         symptoms: form.symptoms.trim(),
       };
-      const response = await fetch(`${API_BASE_URL}/api/appointments/book`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const result = await response.json();
-      if (!response.ok || !result.success)
-        throw new Error(result.message || "Unable to book appointment.");
+
+      const response = await fetch(
+        `${API_BASE_URL}/api/appointments/book`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+        }
+      );
+
+      const result = await response.json().catch(() => null);
+
+      console.log("Booking API status:", response.status);
+      console.log("Booking API response:", result);
+
+      if (!response.ok || !result?.success) {
+        throw new Error(
+          result?.message ||
+            `Unable to book appointment. Server status: ${response.status}`
+        );
+      }
+
+      if (!result.appointment) {
+        throw new Error("Appointment saved, but confirmation data is missing.");
+      }
+
       setModal(result.appointment);
-      setForm(initial);
+
+      setForm({
+        ...initial,
+        appointmentDoctor: preselected,
+      });
+
+      setErrors({});
     } catch (error) {
+      console.error("Appointment booking error:", error);
+
       alert(
-        error.message || "Unable to connect to the server. Please try again.",
+        error.message ||
+          "Unable to connect to the server. Please try again."
       );
     } finally {
       setSubmitting(false);
     }
   };
+
   const fmt = (date) =>
     date
       ? new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
@@ -109,12 +209,14 @@ export default function Appointment() {
           day: "numeric",
         })
       : "—";
+
   const FieldError = ({ name }) =>
     errors[name] ? (
       <span className="error-msg" role="alert">
         <i className="fas fa-circle-exclamation" /> {errors[name]}
       </span>
     ) : null;
+
   const times = [
     "09:00 AM – 09:30 AM",
     "09:30 AM – 10:00 AM",
@@ -157,6 +259,7 @@ export default function Appointment() {
           </div>
         </div>
       </section>
+
       <section className="appointment-section">
         <div className="container">
           <div className="appointment-grid">
@@ -165,11 +268,13 @@ export default function Appointment() {
                 <h2 className="form-card-title">
                   <i className="fas fa-calendar-plus" /> Patient Information
                 </h2>
+
                 <p className="form-card-subtitle">
                   All fields marked with{" "}
                   <span style={{ color: "var(--danger)" }}>*</span> are
                   required.
                 </p>
+
                 <form
                   noValidate
                   aria-label="Appointment booking form"
@@ -192,6 +297,7 @@ export default function Appointment() {
                       />
                       <FieldError name="patientName" />
                     </div>
+
                     <div className="form-group">
                       <label className="form-label" htmlFor="patientAge">
                         <i className="fas fa-calendar" /> Age{" "}
@@ -210,6 +316,7 @@ export default function Appointment() {
                       />
                       <FieldError name="patientAge" />
                     </div>
+
                     <div className="form-group">
                       <label className="form-label" htmlFor="patientGender">
                         <i className="fas fa-venus-mars" /> Gender{" "}
@@ -230,6 +337,7 @@ export default function Appointment() {
                       </select>
                       <FieldError name="patientGender" />
                     </div>
+
                     <div className="form-group">
                       <label className="form-label" htmlFor="patientPhone">
                         <i className="fas fa-phone" /> Phone Number{" "}
@@ -247,6 +355,7 @@ export default function Appointment() {
                       />
                       <FieldError name="patientPhone" />
                     </div>
+
                     <div className="form-group full">
                       <label className="form-label" htmlFor="patientEmail">
                         <i className="fas fa-envelope" /> Email Address{" "}
@@ -264,6 +373,7 @@ export default function Appointment() {
                       />
                       <FieldError name="patientEmail" />
                     </div>
+
                     <div className="form-group full">
                       <label className="form-label" htmlFor="appointmentDoctor">
                         <i className="fas fa-user-doctor" /> Select Doctor{" "}
@@ -285,6 +395,7 @@ export default function Appointment() {
                       </select>
                       <FieldError name="appointmentDoctor" />
                     </div>
+
                     <div className="form-group">
                       <label className="form-label" htmlFor="appointmentDate">
                         <i className="fas fa-calendar-day" /> Appointment Date{" "}
@@ -302,6 +413,7 @@ export default function Appointment() {
                       />
                       <FieldError name="appointmentDate" />
                     </div>
+
                     <div className="form-group">
                       <label className="form-label" htmlFor="appointmentTime">
                         <i className="fas fa-clock" /> Preferred Time Slot{" "}
@@ -323,6 +435,7 @@ export default function Appointment() {
                       </select>
                       <FieldError name="appointmentTime" />
                     </div>
+
                     <div className="form-group full">
                       <label className="form-label" htmlFor="symptoms">
                         <i className="fas fa-notes-medical" /> Reason for Visit
@@ -339,6 +452,7 @@ export default function Appointment() {
                       />
                       <FieldError name="symptoms" />
                     </div>
+
                     <button
                       type="submit"
                       className="form-submit"
@@ -357,11 +471,13 @@ export default function Appointment() {
                 </form>
               </div>
             </div>
+
             <div className="sidebar-sticky">
               <div className="summary-card">
                 <h3 className="summary-card-title">
                   <i className="fas fa-receipt" /> Appointment Summary
                 </h3>
+
                 {doctor || form.patientName ? (
                   <>
                     <div className="summary-doctor">
@@ -381,6 +497,7 @@ export default function Appointment() {
                         </>
                       )}
                     </div>
+
                     <div className="summary-rows">
                       {form.patientName && (
                         <div className="summary-row">
@@ -393,6 +510,7 @@ export default function Appointment() {
                           </div>
                         </div>
                       )}
+
                       <div className="summary-row">
                         <i className="fas fa-calendar" />
                         <div>
@@ -402,6 +520,7 @@ export default function Appointment() {
                           </div>
                         </div>
                       </div>
+
                       {form.appointmentTime && (
                         <div className="summary-row">
                           <i className="fas fa-clock" />
@@ -426,6 +545,7 @@ export default function Appointment() {
           </div>
         </div>
       </section>
+
       {modal && (
         <div
           className="modal-overlay show"
@@ -439,20 +559,25 @@ export default function Appointment() {
               Appointment Confirmed!
             </h2>
             <p className="modal-subtitle">
-              Your appointment has been successfully booked. A confirmation will
-              be sent to your email.
+              Your appointment has been successfully booked. A confirmation
+              will be sent to your email.
             </p>
+
             <div className="modal-details">
               <div className="modal-detail-row">
                 <i className="fas fa-user-doctor" />
                 <span className="modal-detail-label">Doctor</span>
                 <span className="modal-detail-value">{modal.doctor}</span>
               </div>
+
               <div className="modal-detail-row">
                 <i className="fas fa-user" />
                 <span className="modal-detail-label">Patient</span>
-                <span className="modal-detail-value">{modal.patientName}</span>
+                <span className="modal-detail-value">
+                  {modal.patientName}
+                </span>
               </div>
+
               <div className="modal-detail-row">
                 <i className="fas fa-calendar" />
                 <span className="modal-detail-label">Date</span>
@@ -460,6 +585,7 @@ export default function Appointment() {
                   {fmt(modal.appointmentDate)}
                 </span>
               </div>
+
               <div className="modal-detail-row">
                 <i className="fas fa-clock" />
                 <span className="modal-detail-label">Time</span>
@@ -468,7 +594,11 @@ export default function Appointment() {
                 </span>
               </div>
             </div>
-            <button className="modal-close-btn" onClick={() => setModal(null)}>
+
+            <button
+              className="modal-close-btn"
+              onClick={() => setModal(null)}
+            >
               Close
             </button>
           </div>
